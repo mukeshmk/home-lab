@@ -1,0 +1,32 @@
+services:
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    container_name: litellm-proxy
+    restart: always
+    ports:
+      - "4000:4000"
+    volumes:
+      - ${BASE_PATH}/litellm/litellm_config.yaml:/app/config.yaml:ro
+      - ${HOME}/.aws:/root/.aws:ro
+    environment:
+      - AWS_PROFILE=${AWS_PROFILE}
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
+      # Connect LiteLLM to the Postgres container
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    command:
+      - "--config=/app/config.yaml"
+    depends_on:
+      - db
+
+  # The new Postgres Database service
+  db:
+    image: postgres:15
+    container_name: litellm-db
+    restart: always
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    volumes:
+      # Maps the database data locally so it persists across container restarts
+      - ${BASE_PATH}/litellm/db_data:/var/lib/postgresql/data

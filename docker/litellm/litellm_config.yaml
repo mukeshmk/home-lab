@@ -1,0 +1,45 @@
+model_list:
+  # Claude Opus 5
+  - model_name: claude-opus-5
+    litellm_params:
+      model: bedrock/us.anthropic.claude-opus-5
+      aws_region_name: us-east-1
+
+  # Claude Opus 4.8
+  - model_name: claude-opus-4-8
+    litellm_params:
+      model: bedrock/us.anthropic.claude-opus-4-8
+      aws_region_name: us-east-1
+
+  # Claude Opus 4.7
+  - model_name: claude-opus-4-7
+    litellm_params:
+      model: bedrock/us.anthropic.claude-opus-4-7
+      aws_region_name: us-east-1
+
+  # Claude 4.6 Opus
+  - model_name: claude-4-6-opus
+    litellm_params:
+      model: bedrock/us.anthropic.claude-opus-4-6-v1
+      aws_region_name: us-east-1
+
+  # Claude Sonnet 5
+  - model_name: claude-sonnet-5
+    litellm_params:
+      model: bedrock/us.anthropic.claude-sonnet-5
+      aws_region_name: us-east-1
+
+  # Claude 4.5 Sonnet
+  - model_name: claude-4-5-sonnet
+    litellm_params:
+      model: bedrock/us.anthropic.claude-sonnet-4-5-20250929-v1:0
+      aws_region_name: us-east-1
+
+  # Claude 4.5 Haiku
+  - model_name: claude-4-5-haiku
+    litellm_params:
+      model: bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0
+      aws_region_name: us-east-1
+
+litellm_settings:
+  drop_params: true
