@@ -11,7 +11,7 @@ services:
       - "9200:9200"
     entrypoint:
       - /bin/sh
-    command: ["-c", "opencloud init || true; opencloud server"]
+    command: ["-c", "if [ ! -f /etc/opencloud/opencloud.yaml ]; then opencloud init; fi; exec opencloud server"]
     environment:
       - OC_URL=https://drive.llama-castor.co.uk
       - IDM_CREATE_DEMO_USERS=false
@@ -23,6 +23,8 @@ services:
       - FRONTEND_APP_HANDLER_SECURE_VIEW_APP_ADDR=http://collaboration:9300
       - PROXY_CSP_CONFIG_FILE_LOCATION=/etc/opencloud/csp.yaml
       - APP_REGISTRY_MIMETYPES_CONFIG_FILE=/etc/opencloud/app-registry.yaml
+      - PROXY_ENABLE_BASIC_AUTH=false
+      - PROXY_HTTP_ADDR=0.0.0.0:9200
     restart: unless-stopped
 
   collaboration:
