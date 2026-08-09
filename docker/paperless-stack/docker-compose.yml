@@ -1,0 +1,126 @@
+services:
+  postgres:
+    image: postgres:18
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ${BASE_PATH}/paperless-stack/postgres/data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: docker.io/library/redis:8
+    container_name: redis
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+    volumes:
+      - ${BASE_PATH}/paperless-stack/redis/data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  gotenberg:
+    image: docker.io/gotenberg/gotenberg:8.25
+    container_name: gotenberg
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+    command:
+      - "gotenberg"
+      - "--chromium-disable-javascript=true"
+      - "--chromium-allow-list=file:///tmp/.*"
+
+  tika:
+    image: docker.io/apache/tika:latest
+    container_name: tika
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+
+  paperless:
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    container_name: paperless-ngx
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      gotenberg:
+        condition: service_started
+      tika:
+        condition: service_started
+    ports:
+      - 8000:8000
+    environment:
+      USERMAP_UID: ${PUID}
+      USERMAP_GID: ${PGID}
+      TZ: ${TZ}
+      PAPERLESS_TIME_ZONE: ${TZ}
+      # Broker + DB
+      PAPERLESS_REDIS: redis://redis:6379
+      PAPERLESS_DBHOST: postgres
+      PAPERLESS_DBNAME: ${POSTGRES_DB}
+      PAPERLESS_DBUSER: ${POSTGRES_USER}
+      PAPERLESS_DBPASS: ${POSTGRES_PASSWORD}
+      # Tika / Gotenberg
+      PAPERLESS_TIKA_ENABLED: 1
+      PAPERLESS_TIKA_GOTENBERG_ENDPOINT: http://gotenberg:3000
+      PAPERLESS_TIKA_ENDPOINT: http://tika:9998
+      # Reverse proxy (Nginx Proxy Manager)
+      PAPERLESS_URL: ${PAPERLESS_URL}
+      PAPERLESS_TRUSTED_PROXIES: ${TRUSTED_PROXY}
+      PAPERLESS_CSRF_TRUSTED_ORIGINS: ${TRUSTED_ORIGIN}
+      # Security + usability
+      PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY}
+      PAPERLESS_OCR_LANGUAGE: ${PAPERLESS_OCR_LANGUAGE}
+      # First-boot superuser (create once, then you can blank these out)
+      PAPERLESS_ADMIN_USER: ${PAPERLESS_ADMIN_USER}
+      PAPERLESS_ADMIN_PASSWORD: ${PAPERLESS_ADMIN_PASSWORD}
+    volumes:
+      - ${BASE_PATH}/paperless-stack/paperless/data:/usr/src/paperless/data
+      - ${BASE_PATH}/paperless-stack/paperless/media:/usr/src/paperless/media
+      - ${BASE_PATH}/paperless-stack/paperless/export:/usr/src/paperless/export
+      - ${BASE_PATH}/paperless-stack/paperless/consume:/usr/src/paperless/consume
+
+  paperless-gpt:
+    image: icereed/paperless-gpt:latest
+    container_name: paperless-gpt
+    restart: unless-stopped
+    depends_on:
+      - paperless
+    ports:
+      - 3002:8080
+    environment:
+      PUID: ${PUID}
+      PGID: ${PGID}
+      TZ: ${TZ}
+      # Connection back to Paperless (same stack network)
+      PAPERLESS_BASE_URL: http://paperless:8000
+      PAPERLESS_API_TOKEN: ${PAPERLESS_API_TOKEN}
+      # Text LLM — Ollama on a REMOTE machine
+      LLM_PROVIDER: ${LLM_PROVIDER}
+      OLLAMA_HOST: ${OLLAMA_URL}
+      LLM_MODEL: ${LLM_MODEL}
+      # Vision / OCR via the same remote Ollama
+      OCR_PROVIDER: ${OCR_PROVIDER}
+      VISION_LLM_PROVIDER: ${VISION_LLM_PROVIDER}
+      VISION_LLM_MODEL: ${VISION_LLM_MODEL}
+      # Automation trigger tags (create these tags in Paperless)
+      AUTO_TAG: ${AUTO_TAG}
+      MANUAL_TAG: ${MANUAL_TAG}
+      AUTO_OCR_TAG: ${AUTO_OCR_TAG}
+      LOG_LEVEL: info
+    volumes:
+      - ${BASE_PATH}/paperless-stack/paperless-gpt/prompts:/app/prompts
