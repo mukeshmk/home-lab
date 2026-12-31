@@ -1,0 +1,48 @@
+services:
+  dr-export:
+    image: alpine:latest
+    container_name: dr-export
+    restart: unless-stopped
+    environment:
+      - TZ=UTC
+      - DR_REPO_PATH=/repo
+      - STACKS_ROOT=/stacks
+      - AGE_RECIPIENT=${AGE_RECIPIENT}
+      - HEALTHCHECK_PING_URL=${HEALTHCHECK_PING_URL}
+      - EXCLUDED_PROJECT_NAMES=${EXCLUDED_PROJECT_NAMES:-}
+      - EXTRA_COPY_GLOBS=${EXTRA_COPY_GLOBS:-}
+      # Set for one run to accept a legitimate project-count drop; remove afterwards.
+      - ACCEPT_COUNT_DROP_HOSTS=${ACCEPT_COUNT_DROP_HOSTS:-}
+      # Crontab schedule. If you change it, update the Healthchecks.io period/grace too.
+      - DR_CRON=${DR_CRON:-30 2 * * 0}
+      # Pin the exporter's own code to a branch, tag or full commit sha (a branch like
+      # main is not pinned). Only re-read when this container is (re)started.
+      - DR_EXPORT_CODE_REF=${DR_EXPORT_CODE_REF:-51f397c3ce86f1ae8dc58204082edd515b179d60}
+      # ~/.ssh is mounted read-only, so known_hosts must already exist there.
+      - GIT_SSH_COMMAND=ssh -o StrictHostKeyChecking=yes
+      # Identity for the exporter's commits; git commit fails without one.
+      - GIT_AUTHOR_NAME=${GIT_AUTHOR_NAME:-homelab-dr}
+      - GIT_AUTHOR_EMAIL=${GIT_AUTHOR_EMAIL:-homelab-dr@localhost}
+      - GIT_COMMITTER_NAME=${GIT_AUTHOR_NAME:-homelab-dr}
+      - GIT_COMMITTER_EMAIL=${GIT_AUTHOR_EMAIL:-homelab-dr@localhost}
+    volumes:
+      # Every Docker LXC's compose projects, on the shared /docker disk. Read-only.
+      - /docker/stacks:/stacks:ro
+      # DR_REPO_PATH: the data-only checkout that resync() resets. Never the code path.
+      - /docker/rclone/disaster-recovery/repo:/repo
+      - /docker/rclone/disaster-recovery/logs:/logs
+      # Read-only SSH deploy key, write-scoped to this repo only, mode 0600 on the host.
+      - /docker/rclone/disaster-recovery/ssh:/root/.ssh:ro
+    command: >
+      sh -c "
+        set -e &&
+        apk add --no-cache python3 git openssh-client age sops tzdata coreutils util-linux &&
+        command -v python3 git ssh age sops flock >/dev/null &&
+        rm -rf /opt/homelab-dr &&
+        git init -q /opt/homelab-dr &&
+        git -C /opt/homelab-dr remote add origin git@github.com:mukeshmk/homelab-dr.git &&
+        git -C /opt/homelab-dr fetch --depth 1 origin \"$$DR_EXPORT_CODE_REF\" &&
+        git -C /opt/homelab-dr checkout -q FETCH_HEAD &&
+        printf '%s %s\\n' \"$$DR_CRON\" '/opt/homelab-dr/run-export.sh >> /logs/export-$$(date +\\%Y-\\%m-\\%d).log 2>&1; find /logs -type f -mtime +30 -delete' > /etc/crontabs/root &&
+        crond -f -d 8
+      "

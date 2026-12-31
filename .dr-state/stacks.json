@@ -1,0 +1,38 @@
+{
+  "host_count": 11,
+  "hosts": {
+    "103": {
+      "project_count": 4
+    },
+    "105": {
+      "project_count": 3
+    },
+    "106": {
+      "project_count": 8
+    },
+    "108": {
+      "project_count": 5
+    },
+    "109": {
+      "project_count": 2
+    },
+    "110": {
+      "project_count": 5
+    },
+    "112": {
+      "project_count": 2
+    },
+    "113": {
+      "project_count": 3
+    },
+    "115": {
+      "project_count": 1
+    },
+    "116": {
+      "project_count": 1
+    },
+    "120": {
+      "project_count": 1
+    }
+  }
+}

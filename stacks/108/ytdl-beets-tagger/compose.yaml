@@ -1,0 +1,26 @@
+services:
+  metube:
+    image: ghcr.io/alexta69/metube
+    container_name: metube
+    user: "0:0"
+    restart: unless-stopped
+    ports:
+      - 8081:8081
+    environment:
+      - YTDL_OPTIONS={"extract_audio":true,"audio_format":"opus","embedmetadata":true,"embedthumbnail":true}
+      - OUTPUT_TEMPLATE=%(album,playlist_title)s/%(track_number,playlist_index)02d - %(track,title)s.%(ext)s
+    volumes:
+      - ${DOWNLOADS_PATH}:/downloads
+
+  beets:
+    image: lscr.io/linuxserver/beets:latest
+    container_name: beets
+    restart: unless-stopped
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+    volumes:
+      - ${BASE_PATH}/beets/config:/config
+      - ${DOWNLOADS_PATH}:/downloads # Beets reads raw files from here
+      - ${MUSIC_PATH}:/music         # Beets moves tagged files to here

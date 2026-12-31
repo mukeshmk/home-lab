@@ -1,0 +1,35 @@
+services:
+  immich-public-proxy:
+    image: alangrainger/immich-public-proxy:latest
+    container_name: ipp-share
+    restart: always
+    ports:
+      - 3000:3000
+    environment:
+      PUBLIC_BASE_URL: https://immich-share.llama-castor.co.uk
+      IMMICH_URL: http://192.168.68.105:2283
+      TZ: ${TZ:-Europe/Dublin}
+    healthcheck:
+      test: curl -s http://localhost:3000/share/healthcheck -o /dev/null || exit 1
+      start_period: 10s
+      timeout: 5s
+
+  ipp-upload:
+    image: alangrainger/immich-public-proxy-upload:latest
+    container_name: ipp-upload
+    restart: always
+    ports:
+      - "3001:3000"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges
+    environment:
+      IMMICH_URL: http://192.168.68.105:2283
+      PUBLIC_BASE_URL: https://immich-share.llama-castor.co.uk
+      TZ: ${TZ:-Europe/Dublin}
+    healthcheck:
+      test: curl -sf -m 4 http://localhost:3000/healthcheck -o /dev/null || exit 1
+      start_period: 10s
+      timeout: 5s

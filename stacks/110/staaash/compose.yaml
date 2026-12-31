@@ -1,0 +1,114 @@
+# Staaash v2.3.0 official release compose (x-casaos block removed).
+# Paths/secrets come from .env. Do not edit volumes/ports here; local changes go in compose.override.yml.
+name: staaash
+
+# Docker keeps container logs forever unless they are capped.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  staaash:
+    container_name: staaash_server
+    image: ghcr.io/itsmeares/staaash:${STAAASH_VERSION:-v2.3.0}
+    # Root unless STAAASH_USER is set in .env. Guide: https://staaash.org/docs/configuration/#run-as-your-own-user
+    user: "${STAAASH_USER:-root}"
+
+    # The image's own command runs the database migrations, then the server.
+    # The worker waits for them itself, so no one-time job has to stay
+    # stopped, whatever restart policy a tool like CasaOS writes.
+
+    environment:
+      NODE_ENV: production
+      PORT: "2113"
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_DATABASE_NAME: ${DB_DATABASE_NAME:-staaash}
+      UPLOAD_LOCATION: /data/files
+      SECURE_COOKIES: "${SECURE_COOKIES:-}"
+      STAAASH_PUBLIC_URL: "${STAAASH_PUBLIC_URL:-}"
+      UPLOAD_STAGING_RETENTION_HOURS: "${UPLOAD_STAGING_RETENTION_HOURS:-}"
+      OIDC_ISSUER_URL: "${OIDC_ISSUER_URL:-}"
+      OIDC_CLIENT_ID: "${OIDC_CLIENT_ID:-}"
+      OIDC_CLIENT_SECRET: "${OIDC_CLIENT_SECRET:-}"
+      OIDC_PROVIDER_NAME: "${OIDC_PROVIDER_NAME:-}"
+      OIDC_AUTO_REGISTER: "${OIDC_AUTO_REGISTER:-}"
+      OIDC_DEFAULT_STORAGE_LIMIT_GB: "${OIDC_DEFAULT_STORAGE_LIMIT_GB:-}"
+      OIDC_ADMIN_GROUP: "${OIDC_ADMIN_GROUP:-}"
+      OIDC_PASSWORD_LOGIN: "${OIDC_PASSWORD_LOGIN:-}"
+
+    volumes:
+      - ${UPLOAD_LOCATION:-./library}:/data/files
+
+    # The server and the worker wait for the database themselves. Docker
+    # skips depends_on after a reboot, and checking every few seconds costs
+    # CPU all day.
+    depends_on:
+      - db
+
+    ports:
+      - "${STAAASH_PORT:-2113}:2113"
+
+    # Live, not ready: a proxy that hides unhealthy containers would otherwise
+    # hide the storage check page Staaash shows during recovery.
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "--spider",
+          "http://127.0.0.1:2113/api/health/live",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+    restart: always
+    logging: *logging
+
+  worker:
+    container_name: staaash_worker
+    image: ghcr.io/itsmeares/staaash:${STAAASH_VERSION:-v2.3.0}
+    user: "${STAAASH_USER:-root}"
+
+    command: node /worker/dist/index.js
+
+    environment:
+      NODE_ENV: production
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_DATABASE_NAME: ${DB_DATABASE_NAME:-staaash}
+      UPLOAD_LOCATION: /data/files
+      UPLOAD_STAGING_RETENTION_HOURS: "${UPLOAD_STAGING_RETENTION_HOURS:-}"
+
+    volumes:
+      # Do not edit the next line. To change where files are stored, edit UPLOAD_LOCATION in the .env file
+      - ${UPLOAD_LOCATION:-./library}:/data/files
+      # Backup drives go in compose.override.yml, so an update keeps them.
+      # Guide: https://staaash.org/docs/backup-and-restore/
+
+    depends_on:
+      - db
+
+    restart: always
+    logging: *logging
+
+  db:
+    container_name: staaash_postgres
+    image: postgres:18-alpine
+
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      POSTGRES_DB: ${DB_DATABASE_NAME:-staaash}
+
+    volumes:
+      # Do not edit the next line. To change where files are stored, edit DB_DATA_LOCATION in the .env file
+      - ${DB_DATA_LOCATION:-./postgres}:/var/lib/postgresql
+
+    restart: always
+    logging: *logging

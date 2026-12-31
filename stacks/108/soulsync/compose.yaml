@@ -1,0 +1,22 @@
+services:
+  soulsync:
+    image: boulderbadgedad/soulsync:latest
+    container_name: soulsync-webui
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - UMASK=022
+      - FLASK_ENV=production
+      - TZ=${TZ}
+    ports:
+      - "8008:8008"
+    volumes:
+      - ${BASE_PATH}/soulsync/config:/app/config
+      - ${BASE_PATH}/appdata/soulsync/logs:/app/logs
+      - soulsync_database:/app/data
+      - ${MUSIC_PATH}:/music
+      - ${DOWNLOADS_PATH}:/downloadds
+    restart: unless-stopped
+
+volumes:
+  soulsync_database:

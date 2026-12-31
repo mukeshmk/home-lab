@@ -1,0 +1,54 @@
+services:
+  gluetun:
+    image: qmcgaw/gluetun
+    container_name: gluetun
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    networks:
+      - browser-network
+    ports:
+      - 3000:3000
+      - 3001:3001
+    volumes:
+      - ${BASE_PATH}/browser/gluetun:/gluetun
+    environment:
+      - VPN_SERVICE_PROVIDER=surfshark
+      - VPN_TYPE=wireguard
+      - WIREGUARD_PRIVATE_KEY=${SURFSHARK_PRIVATE_KEY}
+      - WIREGUARD_ADDRESSES=${SURFSHARK_ADDRESS}
+      - SERVER_COUNTRIES=${SURFSHARK_SERVER_COUNTRIES}
+      - FIREWALL_OUTBOUND_SUBNETS=192.168.68.0/24
+    healthcheck:
+      test: ping -c 1 www.google.com || exit 1
+      interval: 20s
+      timeout: 10s
+      retries: 5
+    restart: unless-stopped
+
+  chromium:
+    image: lscr.io/linuxserver/chromium:latest
+    container_name: chromium
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Dublin
+      - AUTO_GPU=true
+      - PIXELFLUX_WAYLAND=true
+    volumes:
+      - ${BASE_PATH}/browser/chromium/config:/config
+    depends_on:
+      gluetun:
+        condition: service_healthy
+        restart: true
+    network_mode: service:gluetun
+    devices:
+      - /dev/dri:/dev/dri 
+    restart: unless-stopped
+
+networks:
+  browser-network:
+    driver: bridge

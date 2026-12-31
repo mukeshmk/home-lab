@@ -1,0 +1,54 @@
+version: "3.8"
+
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng
+    restart: unless-stopped
+    environment:
+      - SEARXNG_BASE_URL=https://searxng.homelab.md/
+      - SEARXNG_REDIS_URL=redis://searxng-redis:6379/0
+      - UWSGI_WORKERS=4
+      - UWSGI_THREADS=4
+      - TZ=${TZ:-Europe/Dublin}
+    volumes:
+      - ${BASE_PATH}/searxng/config:/etc/searxng
+    depends_on:
+      searxng-redis:
+        condition: service_healthy
+    networks:
+      - searxng-net
+    ports:
+      - "8888:8080"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  searxng-redis:
+    image: redis:7-alpine
+    container_name: searxng-redis
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no
+    volumes:
+      - ${BASE_PATH}/searxng/redis-data:/data
+    networks:
+      - searxng-net
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+networks:
+  searxng-net:
+    driver: bridge

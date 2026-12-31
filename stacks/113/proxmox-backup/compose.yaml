@@ -1,0 +1,15 @@
+services:
+  proxmox-backup:
+    image: alpine:latest
+    container_name: proxmox-automated-backup
+    environment:
+      - TZ=${TZ:-Europe/Dublin}
+    volumes:
+      - ${BASE_PATH}/rclone:/rclone
+      - ${PROXMOX_BACKUP_PATH}:/backups:ro
+      - ${RSYNC_PATH}:/rsync
+    command: >
+      sh -c "apk add --no-cache bash rsync rclone tzdata coreutils &&
+             echo '0 3 * * 0 bash /rclone/proxmox/backup.sh' > /etc/crontabs/root &&
+             crond -f -d 8"
+    restart: unless-stopped

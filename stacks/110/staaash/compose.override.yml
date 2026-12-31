@@ -1,0 +1,9 @@
+# Local additions to the Staaash release compose (kept across release swaps).
+# 2026-12-29 Jarvis: timezone project, containers follow Europe/Dublin.
+services:
+  staaash:
+    environment:
+      TZ: ${TZ:-Europe/Dublin}
+  worker:
+    environment:
+      TZ: ${TZ:-Europe/Dublin}

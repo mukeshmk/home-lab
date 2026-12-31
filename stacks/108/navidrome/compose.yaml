@@ -1,0 +1,18 @@
+services:
+  navidrome:
+    image: deluan/navidrome:latest
+    container_name: navidrome
+    ports:
+      - 4533:4533
+    restart: unless-stopped
+    environment:
+      - "ND_SCANSCHEDULE=0"
+      - ND_LOGLEVEL=info
+      - ND_SESSIONTIMEOUT=24h
+      - ND_BASEURL=
+      - TZ=${TZ:-Europe/Dublin}
+      # ND_SCANSCHEDULE=0 => periodic scan DISABLED; rely on inotify watcher for new music (arrives ~03:00 via NAS write). Was 1h hourly - changed 2026-08-14 for DAS spindown (watcher-only).
+    volumes:
+      - ${BASE_PATH}/navidrome/data:/data
+      - ${MUSIC_PATH}:/music:ro
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro
